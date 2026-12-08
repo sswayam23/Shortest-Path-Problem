@@ -1,0 +1,210 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[leqno]{amsmath}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.8em}
+\setlength{\emergencystretch}{3em}
+
+\begin{document}
+
+\begin{center}
+  {\Large\bfseries Group Project 2: The Shortest Path Problem\\[0.2em]
+   with Cycles and Negative Costs}\\[0.8em]
+  {\normalsize Deterministic Models and Optimisation --- Fall 2026}\\[0.3em]
+  {\normalsize Zal\'an Dianovszky}
+\end{center}
+
+\vspace{0.5em}
+
+
+\section*{Proof for constraint (7) not being correct}
+
+\begin{minipage}[t]{0.42\textwidth}
+\vspace{0pt}
+Graph:\\[0.3em]
+\begin{tikzpicture}[>=Stealth, every node/.style={inner sep=2pt}]
+  % vertices
+  \node (s) at (0,0) {$s$};
+  \node (1) at (1.5,0) {$1$};
+  \node (t) at (2.8,0) {$t$};
+  \node (2) at (1,1.2) {$2$};
+  \node (3) at (2,1.2) {$3$};
+  % arcs
+  \draw[->] (s) -- (1);
+  \draw[->] (1) -- (t);
+  \draw[->] ([yshift=2.5pt]2.east) -- ([yshift=2.5pt]3.west);
+  \draw[->] ([yshift=-2.5pt]3.west) -- ([yshift=-2.5pt]2.east);
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.55\textwidth}
+\vspace{0pt}
+$G = (V, A) \qquad V = \{s, t, 1, 2, 3\}$\\[0.4em]
+\phantom{$G = (V, A) \qquad$}$A = \{(s,1), (1,t), (2,3), (3,2)\}$\\[0.8em]
+$c_{s1} = 1 \qquad c_{1t} = 1 \qquad c_{23} = -1$\\[0.3em]
+\phantom{$c_{s1} = 1 \qquad c_{1t} = 1 \qquad$}$c_{32} = -1$
+\end{minipage}
+
+\medskip
+The optimal solution for this problem is to take arcs $\{x_{s1}, x_{1t}, x_{23}, x_{32}\}$, this results in taking the cycle with the negative sum of cost of the arcs, plus a path through vertex $1$, from $s$ to $t$. Constraint (7) doesn't stop this from occurring.
+\begin{equation*}
+\sum_{i\in S}\ \sum_{\substack{j\in V\setminus S\\ (i,j)\in A}} x_{ij} \geq 1
+\qquad \forall S\subset V:\ s\in S \text{ and } t\in V\setminus S
+\tag{7}
+\end{equation*}
+
+For all possible subsets $S$, this constraint holds, and yet, a subtour was formed.\\
+Note: This can be proven easily, as all subsets of $V$ which contain $s$, but not $t$ contain a part of the path, therefore have an arc leading out of them.
+\begin{equation*}
+\sum_{i\in S}\ \sum_{\substack{j\in S\\ (i,j)\in A}} x_{ij} \leq |S| - 1
+\qquad \forall S\subset V\setminus\{s,t\} \text{ and } |S|\geq 2
+\tag{8}
+\end{equation*}
+
+Constraint (8) stops this situation from occurring. For $S = \{2,3\}$, the number of arcs that start and end in $S$ is equal to $2$, which is higher than $|S| - 1$.
+
+
+\section*{Separation of constraints (8) at integer solutions}
+
+The philosophy behind detecting cycles in an SPP is very much similar to that in the TSP.
+
+Let $A' = \{\, a'_{ij} \in A \;:\; x_{ij} = 1 \,\}$ denote the set of selected arcs.
+
+\begin{enumerate}
+  \item Starting from the source, we take each selected arc until we arrive at the sink.
+
+  \item If all the arcs in the set $A'$, where $x_{ij} = 1$ for every $a'_{ij} \in A'$, are on
+        this path from $s$ to $t$, then terminate, and conclude, that the current integer solution has no subtours.
+
+        If not, exclude all the arcs in the set $A'$ on this path, and carry on to the next step.
+
+  \item If (2) is not true, pick an arbitrary arc in $A'$ and start ``walking'' along each
+        connected arc, until you arrive at the vertex where you started. When this happens,
+        add the subtour elimination constraint (8) for $S\subset V\setminus\{s,t\}$, where $S$ is the set of
+        vertices visited during the walk, and exclude the visited arcs from $A'$.
+
+  \item Repeat step (3) until all arcs in $A'$ are accounted for.
+\end{enumerate}
+
+\texttt{find\_cycles} finds the same cycles.
+
+Running this algorithm with the problem above will add the appropriate SEC to the model, and arrive at the correct solution with objective value = 2 instead of 0.
+
+
+\section*{Separation of constraints (8) at fractional solutions}
+
+At a node of the branch-and-bound tree the solution $x^*$ of the linear relaxation is
+usually not integer, so we cannot follow the selected arcs as in the previous section:
+an arc may be used by a fraction such as $x^*_{ij} = 0.5$, and a cycle can be
+``half closed''. We separate (8) with a minimum cut instead, in the same way as the
+subtour elimination constraints of the TSP.
+
+For every inner vertex $i \in V \setminus \{s,t\}$ let
+\begin{equation*}
+y^*_i \;=\; \sum_{\substack{j \in V \\ (i,j) \in A}} x^*_{ij}
+\end{equation*}
+be how much of the outgoing arc of $i$ is used. By (5) we have $0 \leq y^*_i \leq 1$,
+so $1 - y^*_i$ is the unused part.
+
+\subsection*{Step 1: writing (8) as a cut condition}
+
+Let $S \subset V \setminus \{s,t\}$ with $|S| \geq 2$. Every arc that leaves a vertex of
+$S$ either ends in $S$ or leaves $S$, and no arc is counted twice, so
+\begin{equation*}
+\sum_{i \in S} y^*_i
+\;=\;
+\sum_{i \in S}\ \sum_{\substack{j \in S \\ (i,j) \in A}} x^*_{ij}
+\;+\;
+\sum_{i \in S}\ \sum_{\substack{j \in V \setminus S \\ (i,j) \in A}} x^*_{ij}.
+\end{equation*}
+
+We substitute this into (8) and move the terms around:
+\begin{equation*}
+\sum_{i \in S}\ \sum_{\substack{j \in S \\ (i,j) \in A}} x^*_{ij} \leq |S| - 1
+\qquad \Longleftrightarrow \qquad
+\sum_{i \in S}\ \sum_{\substack{j \in V \setminus S \\ (i,j) \in A}} x^*_{ij}
+\;+\; \sum_{i \in S} \bigl(1 - y^*_i\bigr) \;\geq\; 1.
+\tag{8$'$}
+\end{equation*}
+
+So $x^*$ violates the constraint (8) of the set $S$ exactly when the left-hand side of
+(8$'$) is smaller than $1$. The two sums say that the solution must either leave $S$
+along some arc, or leave at least one vertex of $S$ unused. A cycle inside $S$ does
+neither, which is why it is forbidden.
+
+\subsection*{Step 2: a graph in which (8$'$) is a cut}
+
+The left-hand side of (8$'$) is a sum of non-negative numbers attached to arcs leaving
+$S$, so it can be read as the capacity of a cut. For every inner vertex $k$ (the
+``root'') we build a graph $H_k$:
+
+\begin{itemize}
+  \item the vertices of $G$, and one extra vertex $T$ (the ``super sink'');
+  \item for every arc $(i,j) \in A$ with $x^*_{ij} > 0$, the arc $(i,j)$ with capacity
+        $x^*_{ij}$. Arcs with $x^*_{ij} = 0$ are left out, because they cannot carry flow
+        and do not change any cut;
+  \item for every inner vertex $v \neq k$, an arc $(v, T)$ with capacity $1 - y^*_v$;
+  \item the arcs $(s,T)$ and $(t,T)$, both with a very large capacity $M$.
+\end{itemize}
+
+Take any cut of $H_k$ that separates a set $S$ with $k \in S$ from $T$. Its capacity is
+\begin{equation*}
+\sum_{i \in S}\ \sum_{\substack{j \in V \setminus S \\ (i,j) \in A}} x^*_{ij}
+\;+\; \sum_{\substack{v \in S \\ v \neq k}} \bigl(1 - y^*_v\bigr),
+\end{equation*}
+which is the left-hand side of (8$'$) without the term of the root $k$. The root has no
+arc to $T$ because it is the source of the maximum flow, and its term $1 - y^*_k$ is the
+same for every cut of $H_k$, so leaving it out does not change which cut is the smallest.
+The code adds it back afterwards:
+\texttt{violation\_value = cut\_value + (1 - y[root])}.
+
+The two arcs of capacity $M$ keep $s$ and $t$ out of $S$. We choose
+\begin{equation*}
+M \;=\; 1 \;+\; \sum_{(i,j) \in A} x^*_{ij} \;+\; \sum_{i \in V \setminus \{s,t\}} \bigl(1 - y^*_i\bigr),
+\end{equation*}
+which is larger than the capacity of any cut that does not use an arc of capacity $M$,
+because every such cut uses only a part of the same capacities. A minimum cut therefore
+never puts $s$ or $t$ on the side of the root, and the set $S$ it returns always
+satisfies $S \subset V \setminus \{s,t\}$, as (8) requires.
+
+\subsection*{Step 3: the procedure}
+
+For every inner vertex $k \in V \setminus \{s,t\}$:
+
+\begin{enumerate}
+  \item build the graph $H_k$ of Step 2;
+  \item compute a minimum cut of $H_k$ between $k$ and $T$, and let $S$ be the set of
+        inner vertices on the side of $k$;
+  \item add the capacity of the cut and the term $1 - y^*_k$ of the root. If the sum is
+        smaller than $1$ (we use a tolerance of $10^{-6}$) and $|S| \geq 2$, then the
+        constraint (8) of this set $S$ is violated, so we keep $S$.
+\end{enumerate}
+
+Sets that are found from several roots are kept only once, and one constraint (8) is
+added for each remaining set.
+
+\subsection*{Why the procedure finds every violated constraint}
+
+For a fixed root $k$, a minimum cut of $H_k$ gives the smallest left-hand side of
+(8$'$) among all sets that contain $k$; this is the \emph{most} violated constraint of
+all the sets containing $k$. Every non-empty set $S \subset V \setminus \{s,t\}$ contains
+at least one inner vertex, so by using every inner vertex as a root once we look at every
+set of the family. Therefore, if any constraint (8) is violated by $x^*$, the procedure
+finds one; and if it finds none, then $x^*$ satisfies all of them. The cost is one
+maximum flow computation per inner vertex, which is polynomial, instead of looking at all
+$2^{|V| - 2}$ subsets.
+
+\subsection*{Where it is used}
+
+The constraints found here are added as \emph{cuts}, not as lazy constraints: they only
+make the relaxation tighter and are never needed for the result to be correct, because
+the separation on integer solutions of the previous section already removes every cycle.
+This is what the \texttt{find\_fractional\_SEC} function does in the codebase.
+
+\end{document}

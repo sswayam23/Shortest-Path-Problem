@@ -8,3 +8,14 @@ wheels/
 
 # Virtual environments
 .venv
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Gurobi licence - never commit this
+gurobi.lic
