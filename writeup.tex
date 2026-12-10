@@ -53,6 +53,8 @@ $c_{s1} = 1 \qquad c_{1t} = 1 \qquad c_{23} = -1$\\[0.3em]
 
 \medskip
 The optimal solution for this problem is to take arcs $\{x_{s1}, x_{1t}, x_{23}, x_{32}\}$, this results in taking the cycle with the negative sum of cost of the arcs, plus a path through vertex $1$, from $s$ to $t$. Constraint (7) doesn't stop this from occurring.
+
+This graph also answers Task 1: the optimal solution of (1)--(6) takes the path $s \to 1 \to t$ together with the cycle $2 \to 3 \to 2$, with value $0$, while the only real $s$--$t$ path costs $2$.
 \begin{equation*}
 \sum_{i\in S}\ \sum_{\substack{j\in V\setminus S\\ (i,j)\in A}} x_{ij} \geq 1
 \qquad \forall S\subset V:\ s\in S \text{ and } t\in V\setminus S
